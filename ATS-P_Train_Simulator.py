@@ -14,6 +14,7 @@ pygame.display.set_caption("ATS-P Train Simulator")
 clock = pygame.time.Clock()
 fps = 60
 
+reallyfreakinlargefont = pygame.font.SysFont("helvetica", 75, bold=True)
 verylargefont = pygame.font.SysFont("helvetica", 52, bold=True)
 largefont = pygame.font.SysFont("helvetica", 32, bold=True)
 medfont = pygame.font.SysFont("helvetica", 22, bold=True)
@@ -128,12 +129,14 @@ notchaccel = {
 }
 
 gamestate = "startmenu"
-selectedmode = 0
+selectedmode = 1
 
 notchpos = -6
 dir = 1
 speedinkmh = 0.0
+speedlimit = 120
 distanceinm = 0.0
+sleeperspacing = 0.0
 currenttime = 0.0
 doorsopen = True
 currentstopindex = 0
@@ -175,6 +178,7 @@ def resetscenario931ymini():
     notchpos = -6
     dir = 1
     speedinkmh = 0.0
+    speedlimit = 120
     distanceinm = 0.0
     currenttime = float(starttime931y)
     doorsopen = True
@@ -186,24 +190,39 @@ def startmenu():
     ins = medfont.render("Select gamemode (arrow keys to select, return/enter to confirm)", True, miscclr)
     screen.blit(title, (width // 2 - title.get_width() // 2, 110))
     screen.blit(ins, (width // 2 - ins.get_width() // 2, 180))
-    for idx, mode in enumerate(gamemodes):
-        box = pygame.Rect(240, 260 + idx * 115, 800, 95)
-        currsel = idx == selectedmode
-        bgcolour = (136, 136, 204) if currsel else panelgray
-        bordercolour = (49, 49, 74) if currsel else bordergray
-        pygame.draw.rect(screen, bgcolour, box, border_radius=10)
-        pygame.draw.rect(screen, bordercolour, box, 3 if currsel else 1, border_radius=10)
-        textcolour = (240, 240, 240) if mode["active"] else bordergray
-        screen.blit(medfont.render(mode["title"], True, textcolour), (box.x + 25, box.y + 18))
-        screen.blit(smallfont.render(mode["desc"], True, bordergray), (box.x + 25, box.y + 55))
+    currsel = selectedmode
+    bgcolour1 = (136, 136, 204) if currsel == 1 else panelgray
+    bordercolour1 = (49, 49, 74) if currsel == 1 else bordergray
+    pygame.draw.rect(screen, bgcolour1, (240, 260, 800, 95), border_radius=10)
+    pygame.draw.rect(screen, bordercolour1, (240, 260, 800, 95), 3 if currsel == 1 else 1, border_radius=10)
+    screen.blit(medfont.render("Keiyo Line Local Service (Mini),", True, (240, 240, 240)), (265, 278))
+    screen.blit(smallfont.render("Keiyo Line Local Service 931Y, Soga bound, Tokyo-Shiomi", True, (240, 240, 240)), (265, 315))
+    bgcolour2 = (136, 136, 204) if currsel == 2 else panelgray
+    bordercolour2 = (49, 49, 74) if currsel == 2 else bordergray
+    pygame.draw.rect(screen, bgcolour2, (240, 375, 800, 95), border_radius=10)
+    pygame.draw.rect(screen, bordercolour2, (240, 375, 800, 95), 3 if currsel == 2 else 1, border_radius=10)
+    screen.blit(medfont.render("Keiyo Line Local Service (Coming Soon)", True, bordergray), (265, 393))
+    screen.blit(smallfont.render("Keiyo Line Local Service 931Y, Soga bound, Tokyo-Soga", True, bordergray), (265, 430))
+    bgcolour3 = (136, 136, 204) if currsel == 3 else panelgray
+    bordercolour3 = (49, 49, 74) if currsel == 3 else bordergray
+    pygame.draw.rect(screen, bgcolour3, (240, 490, 800, 95), border_radius=10)
+    pygame.draw.rect(screen, bordercolour3, (240, 490, 800, 95), 3 if currsel == 3 else 1, border_radius=10)
+    screen.blit(medfont.render("Keiyo Line Local Service (One-man operation) (Coming Soon)", True, bordergray), (265, 508))
+    screen.blit(smallfont.render("Keiyo Line Local Service 1007Y (Conductorless), Soga bound, Tokyo-Soga", True, bordergray), (265, 545))
+    bgcolour4 = (136, 136, 204) if currsel == 4 else panelgray
+    bordercolour4 = (49, 49, 74) if currsel == 4 else bordergray
+    pygame.draw.rect(screen, bgcolour4, (240, 605, 800, 95), border_radius=10)
+    pygame.draw.rect(screen, bordercolour4, (240, 605, 800, 95), 3 if currsel == 4 else 1, border_radius=10)
+    screen.blit(medfont.render("Limited Express Wakashio (Coming Soon)", True, bordergray), (265, 623))
+    screen.blit(smallfont.render("Limited Express Wakashio No. 3 1053M, Awa-Komagawa bound, Tokyo-Soga", True, bordergray), (265, 660))
 
 def game931ymini(nextstop, remdist):
     screen.fill(skyblue)
     # stations
     for st in route931ymini:
-        disttonext = st["stopposinm"] - distanceinm - 5
-        stopmarkerposx = e233frontx + (disttonext * ppm)
-        station = st["sprite"].get_rect(bottomright=(stopmarkerposx + st["extralength"], trackheight))
+        disttonext = st["stopposinm"] - distanceinm
+        stopmarkerposx =  e233frontx + (disttonext * ppm)
+        station = st["sprite"].get_rect(bottomright=((disttonext * ppm) + st["extralength"] + e233frontx + e233frontx, trackheight))
         if station.right > 0 and station.left < width:
             screen.blit(st["sprite"], station)
             pygame.draw.rect(screen, (235, 60, 60), (stopmarkerposx - 16, trackheight - 130, 32, 32))
@@ -216,8 +235,12 @@ def game931ymini(nextstop, remdist):
     pygame.draw.rect(screen, bg, (0, 420, 1280, 300))
     pygame.draw.rect(screen, panelgray, (50, 450, 270, 240))
     screen.blit(smallfont.render("Speed", True, (240, 240, 240)), (70, 470, 60, 30))
-    screen.blit(largefont.render(f'{speedinkmh:.1f}', True, (240, 240, 240)), (130, 500, 110, 40))
+    screen.blit(largefont.render(f'{speedinkmh:.1f}', True, (240, 240, 240)), (70, 500, 110, 40))
+    screen.blit(smallfont.render("km/h", True, (240, 240, 240)), (135, 540, 50, 30))
+    screen.blit(smallfont.render("Limit", True, (240, 240, 240)), (190, 470, 40, 30))
+    screen.blit(largefont.render(f'{speedlimit}', True, (240, 240, 240)), (210, 500, 70, 40))
     screen.blit(smallfont.render("km/h", True, (240, 240, 240)), (250, 540, 50, 30))
+    pygame.draw.line(screen, (240, 240, 240), (185, 450), (185, 560), 5)
     pygame.draw.line(screen, (240, 240, 240), (50, 560), (320, 560), 5)
     pygame.draw.line(screen, (240, 240, 240), (155, 560), (155, 690), 5)
     screen.blit(smallfont.render("Throttle", True, (240, 240, 240)), (65, 570, 70, 30))
@@ -229,10 +252,10 @@ def game931ymini(nextstop, remdist):
     screen.blit(smallfont.render("Doors", True, (240, 240, 240)), (370, 470, 50, 30))
     if doorsopen == True:
         doortext = "Open"
-        doortextcolour = (179, 0, 0)
+        doortextcolour = (235, 60, 60)
     elif doorsopen == False:
         doortext = "Closed"
-        doortextcolour = (235, 60, 60)
+        doortextcolour = (70, 220, 120)
     screen.blit(largefont.render(doortext, True, doortextcolour), (420, 550, 130, 50))
     pygame.draw.rect(screen, panelgray, (660, 450, 270, 240))
     screen.blit(smallfont.render("Next station", True, (240, 240, 240)), (680, 470, 120, 30))
@@ -247,7 +270,18 @@ def game931ymini(nextstop, remdist):
     screen.blit(smallfont.render("Current", True, (240, 240, 240)), (680, 650, 80, 30))
     screen.blit(smallfont.render(f'{formatclock(currenttime)}', True, (240, 240, 240)), (760, 650, 150, 30))
     pygame.draw.rect(screen, panelgray, (970, 450, 270, 240))
+    pygame.draw.rect(screen, (50, 60, 66), (980, 465, 60, 210))
+    pygame.draw.rect(screen, (50, 60, 66), (1045, 465, 60, 210))
+    pygame.draw.rect(screen, (50, 60, 60), (1110, 465, 60, 210))
+    pygame.draw.rect(screen, (50, 60, 66), (1175, 465, 60, 210))
     screen.blit(largefont.render("ATS-P INOP", True, (235, 60, 60)), (1000, 545, 240, 15))
+
+    # environment
+    pygame.draw.rect(screen, (65, 135, 75), (0, trackheight + 12, width, mainframeheight - trackheight))
+    pygame.draw.rect(screen, (110, 105, 110), (0, trackheight, width, 16))
+    for sx in range(int(sleeperspacing) - 52, width, 52):
+        pygame.draw.rect(screen, (75, 55, 40), (sx, trackheight + 3, 22, 10))
+    pygame.draw.line(screen, (200, 205, 215), (0, trackheight), (width, trackheight), 4)
 
 startticks = pygame.time.get_ticks()
 running = True
@@ -261,14 +295,13 @@ while running:
         if gamestate == "startmenu":
             if event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_UP:
-                    selectedmode = (selectedmode - 1) % len(gamemodes)
+                    selectedmode = max(1, selectedmode - 1)
                 elif event.key == pygame.K_DOWN:
-                    selectedmode = (selectedmode + 1) % len(gamemodes)
+                    selectedmode = min(4, selectedmode + 1)
                 elif event.key == pygame.K_RETURN:
-                    if gamemodes[selectedmode]["active"] == True:
-                        if gamemodes[selectedmode]["id"] == "keiyomini":
-                            resetscenario931ymini()
-                            gamestate = "playing931ymini"
+                    if selectedmode == 1:
+                        resetscenario931ymini()
+                        gamestate = "playing931ymini"
         elif gamestate == "playing931ymini":
             if event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_z:
@@ -300,6 +333,7 @@ while running:
         speedinkmh = max(0.0, min(120.0, speedinkmh + actualaccel * dt))
         distmoved = (speedinkmh / 3.6) * dt
         distanceinm += distmoved
+        sleeperspacing = (sleeperspacing - (distmoved * ppm)) % 52
         if remdist < 5 and remdist > -5 and doorsopen == False and speedinkmh == 0:
             doorsopen = True
             juststopped = True
@@ -310,7 +344,6 @@ while running:
         if (doorsopen == False and remdist < -25.0 and currentstopindex < len(route931ymini) - 1 and juststopped == True):
             currentstopindex += 1
             juststopped = False
-            print("normal pass")
 
         game931ymini(nextstop, remdist)
 
