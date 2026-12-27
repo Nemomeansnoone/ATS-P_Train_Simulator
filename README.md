@@ -39,3 +39,11 @@ linux:
 cd to the directory where budget silly wisher is and run
 
 ```python3 ATS-P_Train_Simulator.py```
+
+## Game controls
+
+- Q: Increase brake
+- A: Decrease brake/throttle (if braking, brake level will decrease by one notch and if accelerating, acceleration level will decrease by one notch)
+- S: Reset throttle to neutral
+- Z: Increase acceleration
+- 1 (non-numpad): Emergency brake
