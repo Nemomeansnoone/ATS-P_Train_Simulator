@@ -1,5 +1,12 @@
 import pygame
 import os
+from bisect import bisect_right
+from scipy.io import wavfile
+import numpy as np
+import sounddevice as sd
+import assets.sounds.motordata as motordata
+
+
 
 basedir = os.path.dirname(os.path.abspath(__file__))
 
@@ -166,6 +173,163 @@ def getremdistdisplay(remdist):
         return f'{remdist:.1f}m', (235, 60, 60)
     else:
         return f'{remdist:.1f}m', (240, 240, 240)
+
+def buildcolumncurves(table, defaultvalue):
+    speeds = sorted(table.keys())
+    maxcolumns = max(len(row) for row in table.values())
+    curves = []
+    for column in range(maxcolumns):
+        columnspeeds = []
+        columnvalues = []
+        for s in speeds:
+            row = table[s]
+            if column < len(row) and row[column] is not None:
+                columnspeeds.append(s)
+                columnvalues.append(row[column])
+        if not columnspeeds:
+            columnspeeds = [0.0]
+            columnvalues = [defaultvalue]
+        curves.append((columnspeeds, columnvalues))
+    return curves
+
+_curves = {
+    "power_vol": buildcolumncurves(motordata.POWER_VOL, 0.0),
+    "power_freq": buildcolumncurves(motordata.POWER_FREQ, 1.0),
+    "brake_vol": buildcolumncurves(motordata.BRAKE_VOL, 0.0),
+    "brake_freq": buildcolumncurves(motordata.BRAKE_FREQ, 1.0)
+}
+
+def evaluatecurves(speedinkmh, curves):
+    results = []
+    for speeds, values in curves:
+        if speedinkmh <= speeds[0]:
+            results.append(values[0])
+        elif speedinkmh >= speeds[-1]:
+            results.append(values[-1])
+        else:
+            index = bisect_right(speeds, speedinkmh) - 1
+            s0, s1 = speeds[index], speeds[index + 1]
+            v0, v1 = values[index], values[index + 1]
+            t = (speedinkmh - s0) / (s1 - s0)
+            results.append(v0 + t * (v1 - v0))
+    return results
+
+def getmotorstate(speed_kmh, notch, max_power=5, max_service_brake=8):
+    if notch > 0:
+        ratio = min(1.0, notch / float(max_power))
+        gain = 0.65 + 0.35 * ratio
+        vols = [v * gain for v in evaluatecurves(speed_kmh, _curves["power_vol"])]
+        freqs = evaluatecurves(speed_kmh, _curves["power_freq"])
+    elif -max_service_brake <= notch < 0 and speed_kmh > 0.1:
+        ratio = min(1.0, abs(notch) / float(max_service_brake))
+        gain = 0.65 + 0.35 * ratio
+        vols = [v * gain for v in evaluatecurves(speed_kmh, _curves["brake_vol"])]
+        freqs = evaluatecurves(speed_kmh, _curves["brake_freq"])
+    else:
+        track_count = len(_curves["power_vol"])
+        vols = [0.0] * track_count
+        freqs = [1.0] * track_count
+    return vols, freqs
+
+def loadmotorsounds(path, targetsamplerate):
+    samplerate, data = wavfile.read(path)
+    if data.dtype == np.int16:
+        data = data.astype(np.float32) / 32768.0
+    elif data.dtype == np.int32:
+        data = data.astype(np.float32) / 2147483648.0
+    elif data.dtype == np.uint8:
+        data = (data.astype(np.float32) - 128.0) / 128.0
+    if data.ndim > 1:
+        data = data.mean(axis=1)
+    return data, (samplerate / targetsamplerate)
+
+class motorsynthesizer:
+    def __init__(self, wavfilelist, runsoundfile=None, runsoundrefspeed=70.0, runsoundgain=0.35, samplerate=44100):
+        self.samplerate = samplerate
+        self.tracks = {}
+        self.phases = {}
+        self.speedinkmh = 0.0
+        self.notch = 0
+        for index, path in wavfilelist.items():
+            if os.path.exists(path):
+                self.tracks[index] = loadmotorsounds(path, self.samplerate)
+                self.phases[index] = 0.0
+
+        # Fix 2: Load the run.wav audio data instead of storing the raw path string
+        self.runtrack = loadmotorsounds(runsoundfile, self.samplerate) if (runsoundfile and os.path.exists(runsoundfile)) else None
+        self.runphase = 0.0
+        self.runrefspeed = max(1.0, float(runsoundrefspeed))
+        self.rungain = float(runsoundgain)
+
+        self.stream = sd.OutputStream(samplerate=self.samplerate, channels=1, dtype="float32", callback=self.audiocallback)
+
+    def start(self):
+        self.stream.start()
+
+    def stop(self):
+        self.stream.stop()
+        self.stream.close()
+
+    def update(self, speedinkmh, notch):
+        self.speedinkmh = max(0.0, float(speedinkmh))
+        self.notch = notch
+
+    def sampleloop(self, audiodata, phase, step, frames, stepindices):
+        nsamples = len(audiodata)
+        positions = (phase + stepindices * step) % nsamples
+        newphase = (phase + frames * step) % nsamples
+        i0 = positions.astype(np.int32)
+        i1 = (i0 + 1) % nsamples
+        frac = positions - i0
+        return audiodata[i0] * (1.0 - frac) + audiodata[i1] * frac, newphase
+
+    def audiocallback(self, outdata, frames, timeinfo, status):
+        vols, freqs = getmotorstate(self.speedinkmh, self.notch)
+        mix = np.zeros(frames, dtype=np.float32)
+        stepindices = np.arange(frames, dtype=np.float32)
+
+        for index, (audiodata, rateratio) in self.tracks.items():
+            if index >= len(vols):
+                continue
+            vol = vols[index]
+            if vol <= 0.001:
+                continue
+            pitch = max(0.05, freqs[index])
+            resampled, self.phases[index] = self.sampleloop(audiodata, self.phases[index], pitch * rateratio, frames, stepindices)
+            mix += resampled * vol
+        if self.runtrack is not None and self.speedinkmh > 0.1:
+            audiodata, rateratio = self.runtrack
+            runpitch = max(0.1, self.speedinkmh / self.runrefspeed)
+            runvol = min(1.0, self.speedinkmh / 30.0) * self.rungain
+            resampled, self.runphase = self.sampleloop(audiodata, self.runphase, runpitch * rateratio, frames, stepindices)
+            mix += resampled * runvol
+        outdata[:, 0] = np.tanh(mix * 4.0)
+
+
+motorsoundfiles = {
+    0: os.path.join(basedir, "assets", "sounds", "MotorU.wav"),
+    1: os.path.join(basedir, "assets", "sounds", "MotorV.wav"),
+    2: os.path.join(basedir, "assets", "sounds", "MotorW.wav"),
+    3: os.path.join(basedir, "assets", "sounds", "MotorX.wav"),
+    4: os.path.join(basedir, "assets", "sounds", "MotorY.wav"),
+    5: os.path.join(basedir, "assets", "sounds", "MotorZ.wav"),
+    6: os.path.join(basedir, "assets", "sounds", "Motor5B.wav"),
+    7: os.path.join(basedir, "assets", "sounds", "Motor6B.wav"),
+    8: os.path.join(basedir, "assets", "sounds", "Motor7.wav"),
+    9: os.path.join(basedir, "assets", "sounds", "Motor8.wav"),
+    10: os.path.join(basedir, "assets", "sounds", "Motor9.wav"),
+    11: os.path.join(basedir, "assets", "sounds", "Motor10.wav"),
+    12: os.path.join(basedir, "assets", "sounds", "Motor0.wav"),
+    13: os.path.join(basedir, "assets", "sounds", "Motor1.wav"),
+    14: os.path.join(basedir, "assets", "sounds", "Motor2.wav"),
+    15: os.path.join(basedir, "assets", "sounds", "Motor3.wav"),
+    16: os.path.join(basedir, "assets", "sounds", "Motor4.wav"),
+    17: os.path.join(basedir, "assets", "sounds", "Motor450.wav"),
+    18: os.path.join(basedir, "assets", "sounds", "Motor11.wav")
+}
+
+motor = motorsynthesizer(motorsoundfiles, runsoundfile=os.path.join(basedir, "assets", "sounds", "run.wav"), runsoundrefspeed=70.0, runsoundgain=0.5)
+motor.start()
 
 def resetscenario931ymini():
     global notchpos
@@ -346,8 +510,10 @@ while running:
             juststopped = False
 
         game931ymini(nextstop, remdist)
+        motor.update(speedinkmh, notchpos)
 
 
     pygame.display.flip()
 
+motor.stop()
 pygame.quit()
