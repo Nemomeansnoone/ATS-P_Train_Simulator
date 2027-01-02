@@ -48,7 +48,7 @@ stationimg = loadsprite(os.path.join(basedir, "assets", "sprites", "station.png"
 # e233 tims
 e233timspos = (0, 630, 1920, 450)
 e233timsimg = loadsprite(os.path.join(basedir, "assets", "sprites", "E233", "TIMS.png"), (1920, 450))
-e233timsright = loadsprite(os.path.join(basedir, "assets", "sprites", "E233", "RightTIMSNormal.png"), (1920, 450))
+e233timsrightnormal = loadsprite(os.path.join(basedir, "assets", "sprites", "E233", "RightTIMSNormal.png"), (1920, 450))
 e233timsrightdoorsopen = loadsprite(os.path.join(basedir, "assets", "sprites", "E233", "DoorIndicatorOpen.png"), (1920, 450))
 e233timsrightdoorsclosed = loadsprite(os.path.join(basedir, "assets", "sprites", "E233", "DoorIndicatorClosed.png"), (1920, 450))
 e233timsrightmotoridle = loadsprite(os.path.join(basedir, "assets", "sprites", "E233", "MotorIndicatorIdle.png"), (1920, 450))
@@ -70,6 +70,9 @@ e233atsservicebrake = loadsprite(os.path.join(basedir, "assets", "sprites", "E23
 e233atsemergencybrake = loadsprite(os.path.join(basedir, "assets", "sprites", "E233", "EmergencyBrakeIndicator.png"), (1920, 450))
 e233timsspeedometerneedle = loadsprite(os.path.join(basedir, "assets", "sprites", "E233", "SpeedometerNeedle.png"), (13, 81))
 e233timsspeedometerneedleimg = e233timsspeedometerneedle.subsurface(e233timsspeedometerneedle.get_bounding_rect()).copy()
+e233timsrightwanman = loadsprite(os.path.join(basedir, "assets", "sprites", "E233", "RightTIMSNormal.png"), (1920, 450))
+e233wanmandoorsopen = loadsprite(os.path.join(basedir, "assets", "sprites", "E233", "DoorIndicatorOpen.png"), (1920, 450))
+e233wanmandoorsclosed = loadsprite(os.path.join(basedir, "assets", "sprites", "E233", "DoorIndicatorClosed.png"), (1920, 450))
 needlew, needleh = e233timsspeedometerneedleimg.get_size()
 
 e233rect = e233img.get_rect(bottomleft=(0, trackheight))
@@ -118,6 +121,7 @@ def tosec(h, m, s=0):
     return h * 3600 + m * 60 + s
 
 starttime931y = tosec(9, 9, 30)
+starttime1007y = tosec(10, 10, 30)
 
 route931ymini = [
     {
@@ -152,6 +156,41 @@ route931ymini = [
         "sprite": stationimg,
         "extralength": 645,
     },
+]
+
+route1007y =[
+    {
+        "name": "Tokyo",
+        "stopposinm": 0.0,
+        "arrive": tosec(10, 10, 30),
+        "depart": tosec(10, 11, 0),
+        "sprite": stationimg,
+        "extralength": 645
+    },
+    {
+        "name": "Tokyo",
+        "stopposinm": 1200.0,
+        "arrive": tosec(10, 12, 30),
+        "depart": tosec(10, 13, 00),
+        "sprite": stationimg,
+        "extralength": 645
+    },
+    {
+        "name": "Etchujima",
+        "stopposinm": 2800.0,
+        "arrive": tosec(10, 14, 30),
+        "depart": tosec(10, 15, 00),
+        "sprite": stationimg,
+        "extralength": 645
+    },
+    {
+        "name": "Shiomi",
+        "stopposinm": 5400.0,
+        "arrive": tosec(10, 17, 30),
+        "depart": tosec(10, 18, 00),
+        "sprite": stationimg,
+        "extralength": 645
+    }
 ]
 
 atscheckpoints931ymini = [
@@ -193,11 +232,12 @@ selectedmode = 1
 notchpos = -6
 dir = 1
 speedinkmh = 0.0
-speedlimit = 120
+speedlimit = 75
 distanceinm = 0.0
 sleeperspacing = 0.0
 currenttime = 0.0
 doorsopen = False
+wanmanpanelopen = False
 currentstopindex = 0
 currentatscheckpointindex = 0
 juststopped = False
@@ -401,11 +441,28 @@ def resetscenario931ymini():
     notchpos = -6
     dir = 1
     speedinkmh = 0.0
-    speedlimit = 120
+    speedlimit = 75
     distanceinm = 0.0
     currenttime = float(starttime931y)
     doorsopen = False
     currentstopindex = 0
+
+def resetscenario1007y():
+    global notchpos
+    global dir
+    global speedinkmh
+    global distanceinm
+    global currenttime
+    global doorsopen
+    global currentstopindex
+    notchpos = -6
+    dir = 1
+    speedinkmh = 0.0
+    speedlimit = 75
+    currenttime = float(starttime1007y)
+    doorsopen = False
+    currentstopindex = 0
+
 
 def startmenu():
     screen.fill(bg)
@@ -430,8 +487,8 @@ def startmenu():
     bordercolour3 = (49, 49, 74) if currsel == 3 else bordergray
     pygame.draw.rect(screen, bgcolour3, (360, 735, 1200, 142), border_radius=10)
     pygame.draw.rect(screen, bordercolour3, (360, 735, 1200, 142), 3 if currsel == 3 else 1, border_radius=10)
-    screen.blit(medfont.render("Keiyo Line Local Service (One-man operation) (Coming Soon)", True, bordergray), (397, 762))
-    screen.blit(smallfont.render("Keiyo Line Local Service 1007Y (Conductorless), Soga bound, Tokyo-Soga", True, bordergray), (397, 817))
+    screen.blit(medfont.render("Keiyo Line Local Service (One-man operation) (Work in Progress, accessible)", True, (240, 240, 240)), (397, 762))
+    screen.blit(smallfont.render("Keiyo Line Local Service 1007Y (Conductorless), Soga bound, Tokyo-Shiomi", True, (240, 240, 240)), (397, 817))
     bgcolour4 = (136, 136, 204) if currsel == 4 else panelgray
     bordercolour4 = (49, 49, 74) if currsel == 4 else bordergray
     pygame.draw.rect(screen, bgcolour4, (360, 907, 1200, 142), border_radius=10)
@@ -439,10 +496,10 @@ def startmenu():
     screen.blit(medfont.render("Limited Express Wakashio (Coming Soon)", True, bordergray), (397, 934))
     screen.blit(smallfont.render("Limited Express Wakashio No. 3 1053M, Awa-Komagawa bound, Tokyo-Soga", True, bordergray), (397, 990))
 
-def game931yminirealistic(nextstop, nextnextstop, remdist):
+def game1007yrealistic(nextstop, nextnextstop, remdist):
     screen.fill(skyblue)
     # stations
-    for st in route931ymini:
+    for st in route1007y:
         disttonext = st["stopposinm"] - distanceinm
         stopmarkerposx = e233frontx + (disttonext * ppm)
         station = st["sprite"].get_rect(bottomright=((disttonext * ppm) + st["extralength"] + e233frontx + e233frontx, trackheight))
@@ -455,17 +512,6 @@ def game931yminirealistic(nextstop, nextnextstop, remdist):
     # tims
     pygame.draw.rect(screen, bg, (0, 630, 1920, 450))
     screen.blit(e233timsimg, e233timspos)
-    screen.blit(e233timsright, e233timspos)
-    if doorsopen == True:
-        screen.blit(e233timsrightdoorsopen, e233timspos)
-    else:
-        screen.blit(e233timsrightdoorsclosed, e233timspos)
-    if actualaccel > 0:
-        screen.blit(e233timsrightmotorpower, e233timspos)
-    elif actualaccel < -0.12 and speedinkmh > 0:
-        screen.blit(e233timsrightmotorbrake, e233timspos)
-    else:
-        screen.blit(e233timsrightmotoridle, e233timspos)
     if notchpos == -9:
         screen.blit(e233timseb, e233timspos)
     elif notchpos == -8:
@@ -502,13 +548,138 @@ def game931yminirealistic(nextstop, nextnextstop, remdist):
     rotatedneedle = pygame.transform.rotozoom(e233timsspeedometerneedle, currentangle, 1.0)
     needlerect = rotatedneedle.get_rect(center=(445, 910)-rotatedoffset)
     screen.blit(rotatedneedle, needlerect)
-    speedometertext = (timsspeedometerfont.render(f'{round(speedinkmh)}', True, (240, 240, 240)))
+    speedometertext = timsspeedometerfont.render(f'{round(speedinkmh)}', True, (240, 240, 240))
+    speedometertextrect = speedometertext.get_rect(topright=(470, 940))
+    screen.blit(speedometertext, speedometertextrect)
+    screen.blit(timstinyfont.render(f'{formatclock(currenttime)}', True, (240, 240, 240)), (1140, 710, 200, 30))
+    speedtext = timstinyfont.render(f'{speedinkmh:.1f}', True, (240, 240, 240))
+    speedtextrect = speedtext.get_rect(topright=(1162, 720))
+    screen.blit(speedtext, speedtextrect)
+    if wanmanpanelopen == True:
+        screen.blit(e233timsrightwanman, e233timspos)
+        if doorsopen == True:
+            screen.blit(e233wanmandoorsopen, e233timspos)
+        elif doorsopen == False:
+            screen.blit(e233wanmandoorsclosed, e233timspos)
+    elif wanmanpanelopen == False:
+        screen.blit(e233timsrightnormal, e233timspos)
+        if doorsopen == True:
+            screen.blit(e233timsrightdoorsopen, e233timspos)
+        else:
+            screen.blit(e233timsrightdoorsclosed, e233timspos)
+        if actualaccel > 0:
+            screen.blit(e233timsrightmotorpower, e233timspos)
+        elif actualaccel < -0.12 and speedinkmh > 0:
+            screen.blit(e233timsrightmotorbrake, e233timspos)
+        else:
+            screen.blit(e233timsrightmotoridle, e233timspos)
+        try:
+            nextstationtext = timssmallfont.render(f'{nextstop["name"]}', True, (240, 240, 240))
+            nextstationtextrect = nextstationtext.get_rect(center=(1064, 792))
+            screen.blit(nextstationtext, nextstationtextrect)
+            nextarrive = timssmallfont.render(f'{formatclock(nextstop["arrive"])}', True, (240, 240, 240))
+            nextarriverect = nextarrive.get_rect(center=(1156, 792))
+            screen.blit(nextarrive, nextarriverect)
+            nextdepart = timssmallfont.render(f'{formatclock(nextstop["depart"])}', True, (240, 240, 240))
+            nextdepartrect = nextdepart.get_rect(center=(1268, 792))
+            screen.blit(nextdepart, nextdepartrect)
+            nextnextstationtext = timssmallfont.render(f'{nextnextstop["name"]}', True, (240, 240, 240))
+            nextnextstationtextrect = nextnextstationtext.get_rect(center=(1064, 819))
+            screen.blit(nextnextstationtext, nextnextstationtextrect)
+            nextnextarrive = timssmallfont.render(f'{formatclock(nextnextstop["arrive"])}', True, (240, 240, 240))
+            nextnextarriverect = nextnextarrive.get_rect(center=(1156, 819))
+            screen.blit(nextnextarrive, nextnextarriverect)
+            nextnextdepart = timssmallfont.render(f'{formatclock(nextnextstop["depart"])}', True, (240, 240, 240))
+            nextnextdepartrect = nextnextdepart.get_rect(center=(1268, 819))
+            screen.blit(nextnextdepart, nextnextdepartrect)
+        except TypeError:
+            nextstationtext = timssmallfont.render(f'{nextstop["name"]}', True, (240, 240, 240))
+            nextstationtextrect = nextstationtext.get_rect(center=(1064, 792))
+            screen.blit(nextstationtext, nextstationtextrect)
+            nextarrive = timssmallfont.render(f'{formatclock(nextstop["arrive"])}', True, (240, 240, 240))
+            nextarriverect = nextarrive.get_rect(center=(1156, 792))
+            screen.blit(nextarrive, nextarriverect)
+            nextdepart = timssmallfont.render(f'{formatclock(nextstop["depart"])}', True, (240, 240, 240))
+            nextdepartrect = nextdepart.get_rect(center=(1268, 792))
+            screen.blit(nextdepart, nextdepartrect)
+    # environment
+    pygame.draw.rect(screen, (65, 135, 75), (0, trackheight + 24, width, mainframeheight - trackheight))
+    pygame.draw.rect(screen, (110, 105, 110), (0, trackheight, width, 24))
+    for sx in range(int(sleeperspacing) - 52, width, 52):
+        pygame.draw.rect(screen, (75, 55, 40), (sx, trackheight + 4, 33, 15))
+    pygame.draw.line(screen, (200, 205, 215), (0, trackheight), (width, trackheight), 4)
+    
+
+def game931yminirealistic(nextstop, nextnextstop, remdist):
+    screen.fill(skyblue)
+    # stations
+    for st in route931ymini:
+        disttonext = st["stopposinm"] - distanceinm
+        stopmarkerposx = e233frontx + (disttonext * ppm)
+        station = st["sprite"].get_rect(bottomright=((disttonext * ppm) + st["extralength"] + e233frontx + e233frontx, trackheight))
+        if station.right > 0 and station.left < width:
+            screen.blit(st["sprite"], station)
+            pygame.draw.rect(screen, (235, 60, 60), (stopmarkerposx - 24, trackheight - 195, 48, 48))
+            screen.blit(smallfont.render("Stop", True, bg), (stopmarkerposx - 27, trackheight - 225))
+    # train
+    screen.blit(e233img, e233rect)
+    # tims
+    pygame.draw.rect(screen, bg, (0, 630, 1920, 450))
+    screen.blit(e233timsimg, e233timspos)
+    if notchpos == -9:
+        screen.blit(e233timseb, e233timspos)
+    elif notchpos == -8:
+        screen.blit(e233timsb8, e233timspos)
+    elif notchpos == -7:
+        screen.blit(e233timsb7, e233timspos)
+    elif notchpos == -6:
+        screen.blit(e233timsb6, e233timspos)
+    elif notchpos == -5:
+        screen.blit(e233timsb5, e233timspos)
+    elif notchpos == -4:
+        screen.blit(e233timsb4, e233timspos)
+    elif notchpos == -3:
+        screen.blit(e233timsb3, e233timspos)
+    elif notchpos == -2:
+        screen.blit(e233timsb2, e233timspos)
+    elif notchpos == -1:
+        screen.blit(e233timsb1, e233timspos)
+    else:
+        screen.blit(e233timsb0, e233timspos)
+    if atsapproachingpattern == True:
+        screen.blit(e233atsapproachingpattern, e233timspos)
+        screen.blit(e233atsactivate, e233timspos)
+    if atsservicebrakeapplied == True:
+        screen.blit(e233atsservicebrake, e233timspos)
+        screen.blit(e233atsapproachingpattern, e233timspos)
+        screen.blit(e233atsactivate, e233timspos)
+    if atsemergencybrakeapplied == True:
+        screen.blit(e233atsemergencybrake, e233timspos)
+        screen.blit(e233atsactivate, e233timspos)
+    speedratio = round(speedinkmh) / 160
+    currentangle = 120 - speedratio * 240
+    rotatedoffset = pygame.math.Vector2(0, needleh * (0.5 - 0.1290322581)).rotate(-currentangle)
+    rotatedneedle = pygame.transform.rotozoom(e233timsspeedometerneedle, currentangle, 1.0)
+    needlerect = rotatedneedle.get_rect(center=(445, 910)-rotatedoffset)
+    screen.blit(rotatedneedle, needlerect)
+    speedometertext = timsspeedometerfont.render(f'{round(speedinkmh)}', True, (240, 240, 240))
     speedometertextrect = speedometertext.get_rect(topright=(470, 940))
     screen.blit(speedometertext, speedometertextrect)
     screen.blit(timstinyfont.render(f'{formatclock(currenttime)}', True, (240, 240, 240)), (1140, 710, 200, 30))
     speedtext = timstinyfont.render(f'{speedinkmh:.1f}', True, (240, 240, 240))
     speedtextrect = speedtext.get_rect(topright=(1162, 720))
     screen.blit(speedtext,speedtextrect)
+    screen.blit(e233timsrightnormal, e233timspos)
+    if doorsopen == True:
+        screen.blit(e233timsrightdoorsopen, e233timspos)
+    else:
+        screen.blit(e233timsrightdoorsclosed, e233timspos)
+    if actualaccel > 0:
+        screen.blit(e233timsrightmotorpower, e233timspos)
+    elif actualaccel < -0.12 and speedinkmh > 0:
+        screen.blit(e233timsrightmotorbrake, e233timspos)
+    else:
+        screen.blit(e233timsrightmotoridle, e233timspos)
     try:
         nextstationtext = timssmallfont.render(f'{nextstop["name"]}', True, (240, 240, 240))
         nextstationtextrect = nextstationtext.get_rect(center=(1064, 792))
@@ -538,6 +709,12 @@ def game931yminirealistic(nextstop, nextnextstop, remdist):
         nextdepart = timssmallfont.render(f'{formatclock(nextstop["depart"])}', True, (240, 240, 240))
         nextdepartrect = nextdepart.get_rect(center=(1268, 792))
         screen.blit(nextdepart, nextdepartrect)
+    # environment
+    pygame.draw.rect(screen, (65, 135, 75), (0, trackheight + 24, width, mainframeheight - trackheight))
+    pygame.draw.rect(screen, (110, 105, 110), (0, trackheight, width, 24))
+    for sx in range(int(sleeperspacing) - 52, width, 52):
+        pygame.draw.rect(screen, (75, 55, 40), (sx, trackheight + 4, 33, 15))
+    pygame.draw.line(screen, (200, 205, 215), (0, trackheight), (width, trackheight), 4)
 
 def game931ymini(nextstop, remdist):
     screen.fill(skyblue)
@@ -625,6 +802,9 @@ while running:
                     if selectedmode == 1:
                         resetscenario931ymini()
                         gamestate = "playing931ymini"
+                    elif selectedmode == 3:
+                        resetscenario1007y()
+                        gamestate = "playing1007y"
         elif gamestate == "playing931ymini":
             if event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_z:
@@ -642,6 +822,43 @@ while running:
                     notchpos = 0
                 elif event.key == pygame.K_1:
                     notchpos = -9
+        elif gamestate == "playing1007y":
+            if event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_z:
+                    notchpos = min(5, notchpos + 1)
+                elif event.key == pygame.K_q:
+                    notchpos = max(-8, notchpos - 1)
+                elif event.key == pygame.K_a:
+                    if notchpos > 0:
+                        notchpos = max(-8, notchpos - 1)
+                    elif notchpos < 0:
+                        notchpos = min(5, notchpos + 1)
+                    else:
+                        notchpos = 0
+                elif event.key == pygame.K_s:
+                    notchpos = 0
+                elif event.key == pygame.K_1:
+                    notchpos = -9
+                elif event.key == pygame.K_4:
+                    if wanmanpanelopen == True:
+                        wanmanpanelopen = False
+                    elif wanmanpanelopen == False:
+                        wanmanpanelopen = True
+                elif event.key == pygame.K_e:
+                    if wanmanpanelopen == True:
+                        doorsopen = True
+                        juststopped = True
+                        departuresoundplayed = None
+                        doorclosetime = None
+                        e233dooropen.play()
+                elif event.key == pygame.K_r:
+                    if wanmanpanelopen == True:
+                        doorclosetime = currenttime
+                        e233doorclose.play()
+                elif event.key == pygame.K_t:
+                    if wanmanpanelopen == True:
+                        departure.play()
+
     if gamestate == "startmenu":
         startmenu()
     elif gamestate == "playing931ymini":
@@ -723,6 +940,68 @@ while running:
         game931yminirealistic(nextstop, nextnextstop, remdist)
         motor.update(speedinkmh, notchpos)
 
+    elif gamestate == "playing1007y":
+        currenttime += dt
+        nextstop = route1007y[currentstopindex]
+        nextnextstop = route1007y[currentstopindex + 1] if currentstopindex < len(route1007y) - 1 else None
+        remdist = nextstop["stopposinm"] - distanceinm
+        if doorsopen == True and notchpos > 0:
+            actualaccel = 0.0
+        elif atsservicebrakeapplied == False and atsemergencybrakeapplied == False:
+            actualaccel = notchaccel[notchpos]
+        elif atsservicebrakeapplied == True:
+            actualaccel = -5.0
+        elif atsemergencybrakeapplied == True:
+            actualaccel = -5.2
+        else:
+            actualaccel = notchaccel[notchpos]
+        if speedinkmh > 0:
+            actualaccel -= 0.12
+        speedinkmh = max(0.0, min(120.0, speedinkmh + actualaccel * dt))
+        distmoved = (speedinkmh / 3.6) * dt
+        distanceinm += distmoved
+        sleeperspacing = (sleeperspacing - (distmoved * ppm)) % 52
+        # misc behaviour
+        if doorsopen == True and doorclosetime != None and currenttime >= (doorclosetime + 4):
+            doorsopen = False
+        if (doorsopen == False and remdist < -25.0 and currentstopindex < len(route931ymini) - 1 and juststopped == False):
+            currentstopindex += 1
+        if (doorsopen == False and remdist < -25.0 and currentstopindex < len(route931ymini) - 1 and juststopped == True):
+            currentstopindex += 1
+            juststopped = False
+        if speedinkmh > 0:
+            wanmanpanelopen = False
+        # ats
+        nextcheckpoint = atscheckpoints931ymini[currentatscheckpointindex]
+        disttonextcheckpoint = nextcheckpoint["posinm"] - distanceinm
+        if (speedinkmh / 3.6) > (nextcheckpoint["speedlimit"] / 3.6):
+            brakingdist = (speedinkmh / 3.6)**2 / (2 * 1.39)
+        else:
+            brakingdist = 0.0
+        if disttonextcheckpoint < 0 and currentatscheckpointindex < len(atscheckpoints931ymini) - 1:
+            currentatscheckpointindex += 1
+            atsapproachingpattern = False
+            atsservicebrakeapplied = False
+            atsbrakedingplayed = False
+        elif speedinkmh <= nextcheckpoint["speedlimit"]:
+            if atsservicebrakeapplied:
+                atscooldown = currenttime + 10
+            atsservicebrakeapplied = False
+            atsapproachingpattern = False
+            atsbrakedingplayed = False
+        elif currenttime >= atscooldown:
+            if disttonextcheckpoint <= brakingdist:
+                atsservicebrakeapplied = True
+                if atsbrakedingplayed == False:
+                    atsding.play()
+                    atsbrakedingplayed = True
+        elif disttonextcheckpoint <= brakingdist + 75:
+            if not atsapproachingpattern:
+                atsapproachingpattern = True
+                atsding.play()
+
+        game1007yrealistic(nextstop, nextnextstop, remdist)
+        motor.update(speedinkmh, notchpos)
 
     pygame.display.flip()
 
